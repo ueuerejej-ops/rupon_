@@ -1,4 +1,6 @@
 use super::*;
+use crate::token::Token::Lparen;
+use std::any::Any;
 
 impl<'src, 'arena> Parser<'src, 'arena> {
     fn parse_call(&mut self, name: &'src str) -> Stmt<'src> {
@@ -241,6 +243,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Token::While => self.parse_while(),
             Token::Loop => self.parse_loop(),
             Token::Break => self.do_break(),
+            Token::Sin => self.sin_do(),
             Token::Identifier(name) => {
                 if self.next() == Token::Lparen {
                     self.parse_call(name)
@@ -254,9 +257,47 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         }
     }
 
+    fn parse_const(&mut self) -> Stmt<'src> {
+        self.advance();
+        let name = match self.current() {
+            Token::Identifier(N) => N,
+            _ => panic!("Expected identifier"),
+        };
+        self.advance();
+        if self.current() != Token::Assign {
+            panic!("Expected equal")
+        };
+        self.advance();
+        let expr = self.parse_expr();
+        let mut typee = Type::Int;
+        unsafe {
+            typee = match (&*expr) {
+                Expr::Char(_) => Type::Char,
+                Expr::Bool(_) => Type::Bool,
+                Expr::Id(n) => {
+                    panic!()
+                }
+                Expr::Float(_) => Type::Float,
+                Expr::Char(_) => Type::Char,
+                Expr::Num(_) => Type::Int,
+                Expr::Str(_) => Type::Str,
+                _ => panic!(),
+            };
+        }
+
+        let var = Var {
+            tipe: typee,
+            value: expr,
+            name,
+        };
+
+        self.global.vars.push(var.clone());
+        Stmt::Const(var)
+    }
     pub(super) fn parse_statement(&mut self) -> Stmt<'src> {
         match self.current() {
             Token::Func => self.parse_func(),
+            Token::Const => self.parse_const(),
             _ => {
                 panic!("Expected string");
             }
@@ -299,6 +340,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         tokens.push(Token::EOF);
         let mut parser = Parser::new(self.arena, tokens);
         parser.current_local = self.current_local.clone();
+        parser.global = self.global.clone();
         parser.funcs = self.funcs.clone();
         parser.in_while = true;
         let stmts = parser.parse_for_func();
@@ -336,6 +378,20 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         Stmt::Char(var)
     }
 
+    fn sin_do(&mut self) -> Stmt<'src> {
+        self.advance();
+        if self.advance() != Token::Lparen {
+            panic!("expected '('")
+        }
+
+        let expr = self.check_expr(Type::Int);
+
+        self.advance();
+        Stmt::Sin(Funcall {
+            name: "Sin",
+            args: vec![expr],
+        })
+    }
     fn parse_float(&mut self) -> Stmt<'src> {
         self.advance();
 
@@ -449,11 +505,11 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                 }
             }
         }
-
         self.advance();
         code_token.push(Token::EOF);
 
         let mut parser = Parser::new(self.arena, code_token);
+        parser.global = self.global.clone();
         parser.funcs = self.funcs.clone();
         parser.current_local = Vars::new();
         let stmts = parser.parse_for_func();
@@ -464,11 +520,11 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             args: Vec::new(),
             code: stmts,
             name: "main",
+            global: self.global.clone(),
             ty: None,
             returnv: None,
             locals: parser.current_local,
         };
-
         Stmt::Main(func)
     }
 
@@ -545,6 +601,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
         let mut parser = Parser::new(self.arena, code_token);
         parser.current_local = locals;
+        parser.global = self.global.clone();
         parser.funcs = self.funcs.clone();
         let stmts = parser.parse_for_func();
         let mut returnv = None;
@@ -566,12 +623,13 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                         }
                         Some(Expr::Id(name)) => {
                             let var = parser.current_local.lookup_by_name(name);
-                            match var.tipe {
+                            match var.unwrap().tipe {
                                 Type::Char => Some(FunType::Char),
                                 Type::Int => Some(FunType::Int),
                                 Type::Bool => Some(FunType::Bool),
                                 Float => Some(FunType::Float),
                                 Type::Str => Some(FunType::Str),
+                                _ => panic!(),
                             }
                         }
                         _ => panic!("sd"),
@@ -585,6 +643,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             args: args.clone(),
             code: stmts.clone(),
             name,
+            global: parser.global.clone(),
             ty: return_type.clone(),
             returnv: returnv.clone(),
             locals: parser.current_local.clone(),
@@ -594,6 +653,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             code: stmts,
             name,
             returnv,
+            global: parser.global.clone(),
             ty: return_type,
             locals: parser.current_local,
         })
@@ -617,8 +677,10 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             }
             let value = self.parse_expr();
             Stmt::Assign { name, value }
+        } else if self.global.are_here(name) {
+            panic!("cannot mut const")
         } else {
-            panic!("cannot get name")
+            panic!("cannot get var")
         }
     }
 
@@ -647,5 +709,4 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             name,
         })
     }
-
 }
