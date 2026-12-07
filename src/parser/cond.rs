@@ -66,8 +66,6 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
                 let right_raw = self.arena.alloc(right.clone());
                 let left_raw = self.arena.alloc(left.clone());
-                println!("{:?}right", right.clone());
-                println!("{:?}left", left.clone());
                 Condition::LogicalCompare {
                     left: left_raw,
                     op: LogicalOp::Or,
@@ -88,8 +86,6 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
                 let right = self.parse_and();
 
-                println!("{:?}right", right.clone());
-                println!("{:?}left", left.clone());
                 let right_raw = self.arena.alloc(right);
                 let left_raw = self.arena.alloc(left);
                 Condition::LogicalCompare {
@@ -102,5 +98,4 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             _ => left,
         }
     }
-
 }
