@@ -9,16 +9,27 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                 (Type::Int, Expr::Num(_)) => expr,
                 (Type::Bool, Expr::Bool(_)) => expr,
                 (Float, Expr::Float(_)) => expr,
+
                 (Float, Expr::Id(name)) => {
                     let var = self.current_local.lookup_by_name(name);
-                    if var.tipe == Float {
-                        expr
-                    } else {
-                        panic!("invaild type")
+                    if var != None {
+                        if var.unwrap().tipe == Float {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
+                    }else{
+                        let var_gl = self.global.lookup_by_name(name);
+
+                        if var_gl.unwrap().tipe == Float{
+                            expr
+                        } else{
+                            panic!("invalid type")
+                        }
                     }
                 }
                 (Type::Bool, Expr::Id(name)) => {
-                    let var = self.current_local.lookup_by_name(name);
+                    let var = self.current_local.lookup_by_name(name).unwrap();
 
                     if var.tipe == Type::Bool {
                         expr
@@ -31,16 +42,25 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                     if func.ty == Some(FunType::Bool) {
                         expr
                     } else {
-                        panic!("invaild type")
+                        panic!("invalid type")
                     }
                 }
 
                 (Type::Int, Expr::Id(name)) => {
                     let var = self.current_local.lookup_by_name(name);
-                    if var.tipe == Type::Int {
-                        expr
+                    if var == None {
+                        let gl = self.global.lookup_by_name(name).unwrap();
+                        if gl.tipe == Type::Int {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
                     } else {
-                        panic!("invalid type")
+                        if var.unwrap().tipe == Type::Int {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
                     }
                 }
                 (Float, Expr::Binary(_, _, _)) => expr,
@@ -57,10 +77,21 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                 (Type::Str, Expr::Str(_)) => expr,
                 (Type::Str, Expr::Id(name)) => {
                     let var = self.current_local.lookup_by_name(name);
-                    if var.tipe == Type::Str {
-                        expr
+                    if var != None {
+                        if var.unwrap().tipe == Type::Str {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
+                    } else if var == None {
+                        let var_gl = self.global.lookup_by_name(name);
+                        if var_gl.unwrap().tipe == Type::Str {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
                     } else {
-                        panic!("invalid type")
+                        panic!("cannot find var")
                     }
                 }
                 (Float, Expr::Func(func)) => {
@@ -83,10 +114,19 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                 (Type::Char, Expr::Char(_)) => expr,
                 (Type::Char, Expr::Id(name)) => {
                     let var = self.current_local.lookup_by_name(name);
-                    if var.tipe == Type::Char {
-                        expr
-                    } else {
-                        panic!("invalid type")
+                    if var != None {
+                        if var.unwrap().tipe == Type::Char {
+                            expr
+                        } else {
+                            panic!("invalid type")
+                        }
+                    }else{
+                        let var_gl = self.global.lookup_by_name(name);
+                        if var_gl.unwrap().tipe == Type::Char{
+                            expr
+                        }else{
+                            panic!("invalid type")
+                        }
                     }
                 }
                 (Type::Str, Expr::Func(func)) => {
@@ -185,11 +225,15 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Expr::Float(_) => Float,
             Expr::Id(name) => {
                 let var = self.current_local.lookup_by_name(name);
-                var.tipe
+                if var == None {
+                    let gl = self.global.lookup_by_name(name);
+                    return gl.unwrap().tipe;
+                } else {
+                    return var.unwrap().tipe;
+                }
             }
 
             _ => panic!(),
         }
     }
-
 }
