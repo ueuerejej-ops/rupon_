@@ -1,5 +1,3 @@
-extern crate core;
-
 mod arena;
 mod code_gen;
 mod parser;
@@ -41,6 +39,10 @@ fn main() {
         .module
         .add_function("str_cmp", compare_str_type, None);
     let code_my = r#"
+    const n = 0
+    const p = 3.14
+    const string = "hello"
+    const a = 'a'
 func main() {
     int i = 0
 
