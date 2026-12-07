@@ -35,8 +35,9 @@ use core::panic;
 use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
-use inkwell::module::Module;
+use inkwell::module::{Linkage, Module};
 use inkwell::values::BasicValueEnum;
+use libc::{labs, option};
 
 #[derive(Debug, Clone, PartialEq)]
 
@@ -50,25 +51,25 @@ impl<'src> StringInterner<'src> {
         StringInterner {
             string: Vec::new(),
             map: FxHashMap::default(),
+            gl_str: Vec::new(),
+            gl_map: FxHashMap::default(),
         }
     }
 
     pub fn itern(&mut self, name: &'src str) -> usize {
-        if let Some(&id) = self.map.get(name) {
-            id
-        } else {
             let id = self.string.len();
             self.string.push(name);
             self.map.insert(name, id);
             id
-        }
     }
 
     pub fn lookup(&self, name: &'src str) -> usize {
         if let Some(id) = self.map.get(name) {
             *id
+        } else if let Some(gl_id) = self.gl_map.get(name) {
+            *gl_id
         } else {
-            panic!("cannot find that name")
+            panic!("cannot find the var")
         }
     }
 }
@@ -77,6 +78,8 @@ impl<'src> StringInterner<'src> {
 pub struct StringInterner<'src> {
     pub string: Vec<&'src str>,
     pub map: FxHashMap<&'src str, usize>,
+    pub gl_str: Vec<&'src str>,
+    pub gl_map: FxHashMap<&'src str, usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -114,6 +117,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
     }
     fn get_var(&self, name: &str) -> &Vardata<'ctx> {
         let id = self.string_interner.lookup(name);
+
         self.variables.get_var(id).unwrap()
     }
 
@@ -172,8 +176,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
         let function = self.module.add_function("main", fn_type, None);
         let block = self.context.append_basic_block(function, "start");
         self.builder.position_at_end(block);
-        self.string_interner = StringInterner::new();
-        self.variables = SymbolHash::new();
         self.current_func = Some(function);
         self.parse_stmts(func.code);
         let _ = self.builder.build_return(None);
@@ -212,8 +214,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
         let funcion = self.module.add_function(name, fn_type, None);
         let start_entry = self.context.append_basic_block(funcion, "start");
         self.builder.position_at_end(start_entry);
-        self.string_interner = StringInterner::new();
-        self.variables = SymbolHash::new();
         let mut i = 1;
         for param in args.iter() {
             let llvm_param = funcion.get_nth_param(i as u32).unwrap();
@@ -248,6 +248,23 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             .into_pointer_value()
     }
 
+    fn get_str_of_expr_for_gl<'a>(&self, expr: Expr<'a>) -> Option<BasicValueEnum<'ctx>> {
+        match expr {
+            Expr::Str(s) => {
+                let str_val = self.context.const_string(s.as_bytes(), true);
+                let str_type = str_val.get_type();
+                let gl = self
+                    .module
+                    .add_global(str_type, Some(AddressSpace::default()), "str");
+                gl.set_constant(true);
+                gl.set_initializer(&str_val);
+                gl.set_linkage(Linkage::External);
+
+                Some(gl.as_pointer_value().as_basic_value_enum())
+            }
+            _ => panic!(),
+        }
+    }
     fn get_value_of_expr<'a>(&self, expr: Expr<'a>) -> Option<BasicValueEnum<'ctx>> {
         match &expr {
             Expr::Id(name) => {
@@ -311,9 +328,9 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                 Some(int_value.as_basic_value_enum())
             }
             Expr::Str(str) => {
-                let global = self.builder.build_global_string_ptr(str, "str").unwrap();
-
                 let ptr = unsafe {
+                    let global = self.builder.build_global_string(str, "str").unwrap();
+
                     let i8_type = self.context.i8_type();
 
                     let array_type = i8_type.array_type(str.len() as u32 + 1);
@@ -363,6 +380,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
         let res = self.builder.build_call(func, &params, call.name).unwrap();
         res.try_as_basic_value().unwrap_left()
     }
+
     fn read_stmt(&mut self, var: Var<'src>) {
         unsafe {
             let expr = &*var.value;
@@ -371,6 +389,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
 
             match basicvalue {
                 BasicValueEnum::IntValue(value) => match var.tipe {
+
                     Type::Int => {
                         self.create_var(var.name, BasicValueEnum::IntValue(value), Type::Int)
                     }
@@ -1102,6 +1121,56 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             .build_unconditional_branch(while_cond.clone())
             .unwrap();
     }
+    fn do_const(&mut self, var: Var<'src>) {
+        let value_of_expr = unsafe { (&*var.value) };
+        if var.tipe == Type::Str {
+            let basic = self.get_str_of_expr_for_gl(value_of_expr.clone()).unwrap();
+
+            let ty = basic.get_type();
+            let id = self.string_interner.itern(var.name);
+            self.variables.save(
+                Vardata {
+                    ty: Type::Str,
+                    ptr: basic.into_pointer_value(),
+                },
+                id,
+            );
+        } else {
+            let value = self.get_value_of_expr(value_of_expr.clone()).unwrap();
+            match value {
+                BasicValueEnum::IntValue(v) => {
+                    let ty = self.context.i32_type();
+                    let gv = self.module.add_global(ty, None, var.name);
+                    gv.is_constant();
+                    let id = self.string_interner.itern(var.name);
+                    self.variables.save(
+                        Vardata {
+                            ty: Type::Int,
+                            ptr: gv.as_pointer_value(),
+                        },
+                        id,
+                    );
+                    gv.set_initializer(&value.clone())
+                }
+                BasicValueEnum::FloatValue(f) => {
+                    let ty = self.context.f64_type();
+                    let gv = self.module.add_global(ty, None, var.name);
+                    gv.is_constant();
+                    gv.set_initializer(&value.clone());
+                    let id = self.string_interner.itern(var.name,);
+                    self.variables.save(
+                        Vardata{
+                            ty: Type::Float,
+                            ptr: gv.as_pointer_value()
+                        },
+                        id
+                    );
+                }
+
+                _ => panic!(),
+            }
+        }
+    }
     pub fn parse_stmt(&mut self, stmt: Stmt<'src>) {
         match stmt {
             Stmt::Int(var)
@@ -1128,6 +1197,9 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             Stmt::ReturnStmt(value) => {
                 self.do_return(value);
             }
+            Stmt::Sin(d) => {}
+
+            Stmt::Const(var) => self.do_const(var),
 
             Stmt::Continue => self.do_continue(),
         }
