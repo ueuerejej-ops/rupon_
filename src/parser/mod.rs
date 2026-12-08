@@ -23,6 +23,7 @@ pub struct Param<'a> {
 pub enum Type {
     Int,
     Char,
+
     Bool,
     Float,
     Str,
@@ -40,6 +41,7 @@ pub struct Func<'src> {
     pub code: Vec<Stmt<'src>>,
     pub name: &'src str,
     pub ty: Option<FunType>,
+    pub global: Vars<'src>,
     pub returnv: Option<Expr<'src>>,
     pub locals: Vars<'src>,
 }
@@ -51,6 +53,7 @@ pub struct Funcall<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub enum Expr<'a> {
     Num(i64),
+
     Float(f64),
     Char(char),
     Id(&'a str),
@@ -131,7 +134,9 @@ pub enum Stmt<'a> {
     Func(Func<'a>),
     Funcall(Funcall<'a>),
     Main(Func<'a>),
+    Const(Var<'a>),
     If(IfBlock<'a>),
+    Sin(Funcall<'a>),
     Continue,
     Break,
 }
@@ -141,6 +146,7 @@ struct Parser<'src, 'arena> {
     current_local: Vars<'src>,
     tokens: Vec<Token<'src>>,
     pos: usize,
+    global: Vars<'src>,
     funcs: Vec<Func<'src>>,
     in_while: bool,
 }
@@ -157,11 +163,11 @@ impl<'src> Vars<'src> {
             panic!("error: variable `i` is already declared")
         }
     }
-    fn lookup_by_name(&mut self, name: &'src str) -> Var<'src> {
+    fn lookup_by_name(&mut self, name: &'src str) -> Option<Var<'src>> {
         if let Some(var) = self.vars.iter().find(|v| v.name == name) {
-            var.clone()
+            Some(var.clone())
         } else {
-            panic!()
+            None
         }
     }
     fn are_here(&mut self, name: &'src str) -> bool {
@@ -173,10 +179,9 @@ impl<'src> Vars<'src> {
     }
 }
 
-
-mod stmt;
 mod cond;
 mod expr;
+mod stmt;
 
 impl<'src, 'arena> Parser<'src, 'arena> {
     fn new(arena: &'arena mut Arena<'src>, tokens: Vec<Token<'src>>) -> Self {
@@ -186,7 +191,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             pos: 0,
             funcs: Vec::new(),
             current_local: Vars::new(),
-
+            global: Vars::new(),
             in_while: false,
         }
     }
@@ -221,9 +226,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         }
         stmts
     }
-
 }
-
 
 pub fn ready_code<'src, 'a, 'arena>(
     arena: &'arena mut Arena<'src>,
@@ -239,6 +242,7 @@ pub fn ready_code<'src, 'a, 'arena>(
         code: vec![],
         name: "print",
         ty: None,
+        global: parser.global.clone(),
         returnv: None,
         locals: Vars { vars: vec![] },
     });
@@ -255,6 +259,7 @@ pub fn ready_code<'src, 'a, 'arena>(
         ],
         code: vec![],
         name: "str_cmp",
+        global: parser.global.clone(),
         ty: Some(FunType::Bool),
         returnv: None,
         locals: Vars { vars: vec![] },
