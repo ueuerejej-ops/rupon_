@@ -1,5 +1,6 @@
 mod arena;
 mod code_gen;
+mod math;
 mod parser;
 mod runtime;
 mod token;
@@ -39,28 +40,19 @@ fn main() {
         .module
         .add_function("str_cmp", compare_str_type, None);
     let code_my = r#"
-    const n = 0
-    const p = 3.14
-    const string = "hello"
-    const a = 'a'
+
+
+
+     func xsp(float r ){
+if r == 3.1415926{
+print("YES!")
+}
+
+     }
 func main() {
-    int i = 0
 
-    loop {
-        i = i + 1
+xsp(math::PI)
 
-        if i == 3 {
-            continue
-        }
-
-        if i == 7 {
-            break
-        }
-
-        print("A")
-    }
-
-    print("END")
 }
   "#;
     let stmt = ready_code(&mut arena, code_my);
