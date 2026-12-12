@@ -1,6 +1,6 @@
 mod arena;
 mod code_gen;
-mod math;
+
 mod parser;
 mod runtime;
 mod token;
