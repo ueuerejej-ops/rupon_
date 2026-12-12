@@ -9,7 +9,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                 (Type::Int, Expr::Num(_)) => expr,
                 (Type::Bool, Expr::Bool(_)) => expr,
                 (Float, Expr::Float(_)) => expr,
-
+                (Float, Expr::PI(_)) => expr,
                 (Float, Expr::Id(name)) => {
                     let var = self.current_local.lookup_by_name(name);
                     if var != None {
@@ -18,12 +18,12 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                         } else {
                             panic!("invalid type")
                         }
-                    }else{
+                    } else {
                         let var_gl = self.global.lookup_by_name(name);
 
-                        if var_gl.unwrap().tipe == Float{
+                        if var_gl.unwrap().tipe == Float {
                             expr
-                        } else{
+                        } else {
                             panic!("invalid type")
                         }
                     }
@@ -63,8 +63,20 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                         }
                     }
                 }
-                (Float, Expr::Binary(_, _, _)) => expr,
-                (Type::Int, Expr::Binary(_, _, _)) => expr,
+                (Float, Expr::Binary(_, _, _, t)) => {
+                    if t.clone() != Float {
+                        panic!("wrong binary type")
+                    } else {
+                        expr
+                    }
+                }
+                (Type::Int, Expr::Binary(_, _, _, t)) => {
+                    if t.clone() != Type::Int {
+                        panic!("wrong binary type")
+                    } else {
+                        expr
+                    }
+                }
                 (Type::Int, Expr::Func(func)) => {
                     let func = self.funcs.iter().find(|f| f.name == func.name);
                     if func.unwrap().ty == Some(FunType::Int) {
@@ -120,11 +132,11 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                         } else {
                             panic!("invalid type")
                         }
-                    }else{
+                    } else {
                         let var_gl = self.global.lookup_by_name(name);
-                        if var_gl.unwrap().tipe == Type::Char{
+                        if var_gl.unwrap().tipe == Type::Char {
                             expr
-                        }else{
+                        } else {
                             panic!("invalid type")
                         }
                     }
@@ -151,6 +163,19 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         match token {
             Token::Number(val) => expr_add(self.arena, Expr::Num(val)),
             Token::False => expr_add(self.arena, Expr::Bool(false)),
+            Token::Math => {
+                if self.current() == Token::DoubleColon {
+                    self.advance();
+                    if self.current() == Token::PI_MATH {
+                        self.advance();
+                        expr_add(self.arena, Expr::PI(3.1415926))
+                    } else {
+                        panic!("nothing like that")
+                    }
+                } else {
+                    panic!()
+                }
+            }
             Token::True => expr_add(self.arena, Expr::Bool(true)),
             Token::CharValue(val) => expr_add(self.arena, Expr::Char(val)),
             Token::FloatValue(val) => expr_add(self.arena, Expr::Float(val)),
@@ -183,6 +208,8 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
     pub(super) fn parse_expr(&mut self) -> *mut Expr<'src> {
         let mut left = self.parse_term();
+        let left_safe = unsafe { &*(left) }.clone();
+        let left_type = self.get_type_out_expr(left_safe);
         while matches!(self.current(), Token::Mines | Token::Add) {
             let op = match self.advance() {
                 Token::Add => BinaryOp::Add,
@@ -191,8 +218,13 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             };
 
             let right = self.parse_term();
+            let right_safe = unsafe { &*(right) };
+            let right_type = self.get_type_out_expr(right_safe.clone());
+            if left_type.clone() != right_type {
+                panic!("wrong binary")
+            }
 
-            let expr = Expr::Binary(left, op, right);
+            let expr = Expr::Binary(left, op, right, left_type.clone());
             left = expr_add(self.arena, expr);
         }
         left
@@ -200,6 +232,8 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
     fn parse_term(&mut self) -> *mut Expr<'src> {
         let mut left = self.parse_primary_for_bianry();
+        let left_safe = unsafe { &*(left) };
+        let type_binary = self.get_type_out_expr(left_safe.clone());
 
         while matches!(self.current(), Token::Mul | Token::Div) {
             let op = match self.advance() {
@@ -209,10 +243,14 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             };
 
             let right = self.parse_primary_for_bianry();
+            if type_binary != self.get_type_out_expr(unsafe { &*(right) }.clone()) {
+                panic!("wrong binary")
+            }
 
-            let expr = Expr::Binary(left, op, right);
+            let expr = Expr::Binary(left, op, right, type_binary.clone());
             left = expr_add(self.arena, expr);
         }
+
         left
     }
 
@@ -221,15 +259,17 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Expr::Num(_) => Type::Int,
             Expr::Bool(_) => Type::Bool,
             Expr::Str(_) => Type::Str,
-            Expr::Binary(_, _, _) => Type::Int,
+            Expr::PI(_) => Float,
+            Expr::Binary(_, _, _, t) => t,
+
             Expr::Float(_) => Float,
             Expr::Id(name) => {
                 let var = self.current_local.lookup_by_name(name);
                 if var == None {
                     let gl = self.global.lookup_by_name(name);
-                    return gl.unwrap().tipe;
+                    gl.unwrap().tipe
                 } else {
-                    return var.unwrap().tipe;
+                    var.unwrap().tipe
                 }
             }
 
