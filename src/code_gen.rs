@@ -37,7 +37,6 @@ use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::{Linkage, Module};
 use inkwell::values::BasicValueEnum;
-use libc::{labs, option};
 
 #[derive(Debug, Clone, PartialEq)]
 
@@ -57,10 +56,10 @@ impl<'src> StringInterner<'src> {
     }
 
     pub fn itern(&mut self, name: &'src str) -> usize {
-            let id = self.string.len();
-            self.string.push(name);
-            self.map.insert(name, id);
-            id
+        let id = self.string.len();
+        self.string.push(name);
+        self.map.insert(name, id);
+        id
     }
 
     pub fn lookup(&self, name: &'src str) -> usize {
@@ -319,6 +318,11 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                 let f_value = self.context.f64_type().const_float(f.clone());
                 Some(f_value.as_basic_value_enum())
             }
+            Expr::PI(f) => {
+                let f_value = self.context.f64_type().const_float(f.clone());
+                println!("{:?}", f_value);
+                Some(f_value.as_basic_value_enum())
+            }
             Expr::Num(n) => {
                 let int_value = self.context.i64_type().const_int(n.clone() as u64, false);
                 Some(int_value.as_basic_value_enum())
@@ -348,7 +352,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                 };
                 Some(ptr.into())
             }
-            Expr::Binary(_, _, _) => {
+            Expr::Binary(_, _, _, _) => {
                 let result = self.binary(expr);
                 Some(result)
             }
@@ -389,7 +393,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
 
             match basicvalue {
                 BasicValueEnum::IntValue(value) => match var.tipe {
-
                     Type::Int => {
                         self.create_var(var.name, BasicValueEnum::IntValue(value), Type::Int)
                     }
@@ -481,7 +484,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                     value.into()
                 }
             }
-            Expr::Binary(left_raw, op, right_raw) => {
+            Expr::Binary(left_raw, op, right_raw, _) => {
                 let left = unsafe { (*left_raw).clone() };
                 let right = unsafe { (*right_raw).clone() };
 
@@ -679,7 +682,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                     self.context.bool_type().const_int(1, false)
                 }
             }
-            Expr::Binary(_, _, _) => {
+            Expr::Binary(_, _, _, _) => {
                 let num = self.binary(expr.clone()).into_int_value();
                 if num.get_zero_extended_constant().unwrap() == 0 {
                     self.context.bool_type().const_zero()
@@ -1126,7 +1129,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
         if var.tipe == Type::Str {
             let basic = self.get_str_of_expr_for_gl(value_of_expr.clone()).unwrap();
 
-            let ty = basic.get_type();
             let id = self.string_interner.itern(var.name);
             self.variables.save(
                 Vardata {
@@ -1138,7 +1140,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
         } else {
             let value = self.get_value_of_expr(value_of_expr.clone()).unwrap();
             match value {
-                BasicValueEnum::IntValue(v) => {
+                BasicValueEnum::IntValue(_) => {
                     let ty = self.context.i32_type();
                     let gv = self.module.add_global(ty, None, var.name);
                     gv.is_constant();
@@ -1152,18 +1154,18 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                     );
                     gv.set_initializer(&value.clone())
                 }
-                BasicValueEnum::FloatValue(f) => {
+                BasicValueEnum::FloatValue(_) => {
                     let ty = self.context.f64_type();
                     let gv = self.module.add_global(ty, None, var.name);
                     gv.is_constant();
                     gv.set_initializer(&value.clone());
-                    let id = self.string_interner.itern(var.name,);
+                    let id = self.string_interner.itern(var.name);
                     self.variables.save(
-                        Vardata{
+                        Vardata {
                             ty: Type::Float,
-                            ptr: gv.as_pointer_value()
+                            ptr: gv.as_pointer_value(),
                         },
-                        id
+                        id,
                     );
                 }
 
@@ -1197,7 +1199,8 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             Stmt::ReturnStmt(value) => {
                 self.do_return(value);
             }
-            Stmt::Sin(d) => {}
+            //later
+            Stmt::Sin(_) => {}
 
             Stmt::Const(var) => self.do_const(var),
 
