@@ -53,7 +53,7 @@ pub struct Funcall<'a> {
 #[derive(Debug, PartialEq, Clone)]
 pub enum Expr<'a> {
     Num(i64),
-
+    PI(f64),
     Float(f64),
     Char(char),
     Id(&'a str),
@@ -61,7 +61,7 @@ pub enum Expr<'a> {
     Str(&'a str),
     Func(Funcall<'a>),
     None(Option<*mut Expr<'a>>),
-    Binary(*mut Expr<'a>, BinaryOp, *mut Expr<'a>),
+    Binary(*mut Expr<'a>, BinaryOp, *mut Expr<'a>, Type),
 }
 #[derive(Debug, PartialEq, Clone)]
 pub struct IfBlock<'a> {
