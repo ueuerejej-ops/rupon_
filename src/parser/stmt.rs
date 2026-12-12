@@ -1,6 +1,5 @@
 use super::*;
 use crate::token::Token::Lparen;
-use std::any::Any;
 
 impl<'src, 'arena> Parser<'src, 'arena> {
     fn parse_call(&mut self, name: &'src str) -> Stmt<'src> {
@@ -243,9 +242,10 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Token::While => self.parse_while(),
             Token::Loop => self.parse_loop(),
             Token::Break => self.do_break(),
+
             Token::Sin => self.sin_do(),
             Token::Identifier(name) => {
-                if self.next() == Token::Lparen {
+                if self.next() == Lparen {
                     self.parse_call(name)
                 } else {
                     self.setvar(name)
@@ -274,11 +274,10 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             typee = match (&*expr) {
                 Expr::Char(_) => Type::Char,
                 Expr::Bool(_) => Type::Bool,
-                Expr::Id(n) => {
+                Expr::Id(_) => {
                     panic!()
                 }
-                Expr::Float(_) => Type::Float,
-                Expr::Char(_) => Type::Char,
+                Expr::Float(_) => Float,
                 Expr::Num(_) => Type::Int,
                 Expr::Str(_) => Type::Str,
                 _ => panic!(),
@@ -380,7 +379,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
     fn sin_do(&mut self) -> Stmt<'src> {
         self.advance();
-        if self.advance() != Token::Lparen {
+        if self.advance() != Lparen {
             panic!("expected '('")
         }
 
@@ -472,7 +471,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
 
     fn parse_main_func(&mut self) -> Stmt<'src> {
         let mut code_token: Vec<Token<'src>> = Vec::new();
-        if self.current() != Token::Lparen && self.next() != Token::Rparen {
+        if self.current() != Lparen && self.next() != Token::Rparen {
             panic!("cannot load args in main")
         }
         self.advance();
@@ -616,7 +615,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                         Some(Expr::Char(_)) => Some(FunType::Char),
                         Some(Expr::Bool(_)) => Some(FunType::Bool),
                         Some(Expr::Str(_)) => Some(FunType::Str),
-                        Some(Expr::Binary(_, _, _)) => Some(FunType::Int),
+                        Some(Expr::Binary(_, _, _, _)) => Some(FunType::Int),
                         Some(Expr::Func(ref func)) => {
                             let func = self.funcs.iter().find(|f| f.name == func.name).unwrap();
                             func.ty.clone()
@@ -629,7 +628,6 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                                 Type::Bool => Some(FunType::Bool),
                                 Float => Some(FunType::Float),
                                 Type::Str => Some(FunType::Str),
-                                _ => panic!(),
                             }
                         }
                         _ => panic!("sd"),
