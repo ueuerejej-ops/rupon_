@@ -7,6 +7,7 @@ pub enum Token<'src> {
     Rparen,
     Lparen,
     Lcurly,
+    PI_MATH,
     Rcurly,
     Comma,
     Assign,
@@ -26,12 +27,14 @@ pub enum Token<'src> {
     CharValue(char),
     Str,
     Else,
+    Math,
     While,
     And,
     Break,
     Continue,
     Or,
     Bool,
+    DoubleColon,
     Const,
     If,
     FloatValue(f64),
@@ -55,6 +58,13 @@ pub fn tokenize<'src>(code: &'src str) -> Vec<Token<'src>> {
         }
 
         match bytes[i] {
+            b':' => {
+                if bytes[i + 1] == b':' {
+                    tokens.push(Token::DoubleColon);
+                    i += 2;
+                    continue;
+                }
+            }
             b'=' => {
                 if bytes[i + 1] == b'=' {
                     tokens.push(Token::Equal);
@@ -220,10 +230,13 @@ pub fn tokenize<'src>(code: &'src str) -> Vec<Token<'src>> {
             let ident_str = &code[start..i];
             match ident_str {
                 "return" => tokens.push(Token::Return),
+                "PI" => tokens.push(Token::PI_MATH),
                 "int" => tokens.push(Token::Int),
                 "str" => tokens.push(Token::Str),
                 "float" => tokens.push(Token::Float),
                 "func" => tokens.push(Token::Func),
+                "math" => tokens.push(Token::Math),
+
                 "bool" => tokens.push(Token::Bool),
                 "if" => tokens.push(Token::If),
                 "while" => tokens.push(Token::While),
