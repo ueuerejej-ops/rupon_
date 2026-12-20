@@ -243,7 +243,6 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Token::Loop => self.parse_loop(),
             Token::Break => self.do_break(),
 
-            Token::Sin => self.sin_do(),
             Token::Identifier(name) => {
                 if self.next() == Lparen {
                     self.parse_call(name)
@@ -377,20 +376,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
         Stmt::Char(var)
     }
 
-    fn sin_do(&mut self) -> Stmt<'src> {
-        self.advance();
-        if self.advance() != Lparen {
-            panic!("expected '('")
-        }
 
-        let expr = self.check_expr(Type::Int);
-
-        self.advance();
-        Stmt::Sin(Funcall {
-            name: "Sin",
-            args: vec![expr],
-        })
-    }
     fn parse_float(&mut self) -> Stmt<'src> {
         self.advance();
 
