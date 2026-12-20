@@ -1,5 +1,5 @@
 use super::*;
-
+use crate::math::MY_PI;
 impl<'src, 'arena> Parser<'src, 'arena> {
     pub(super) fn check_expr(&mut self, tipe: Type) -> *mut Expr<'src> {
         let expr = self.parse_expr();
@@ -168,7 +168,7 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                     self.advance();
                     if self.current() == Token::PI_MATH {
                         self.advance();
-                        expr_add(self.arena, Expr::PI(3.1415926))
+                        expr_add(self.arena, Expr::PI(MY_PI))
                     } else {
                         panic!("nothing like that")
                     }
@@ -188,6 +188,28 @@ impl<'src, 'arena> Parser<'src, 'arena> {
                     self.arena.alloc_expr(Expr::Id(name))
                 }
             }
+           Token::Mines=>{
+            match self.current(){
+                Token::FloatValue(f)=>{
+                    self.advance();
+                    expr_add(self.arena,Expr::Float(-f))
+                }
+                Token::Number(n)=>{
+                    self.advance();
+                    expr_add(self.arena,Expr::Num(-n))
+                }
+                Token::Math=>{
+                    self.advance();
+                    self.advance();
+                    match self.current() {
+                      Token::PI_MATH=> {self.advance(); expr_add(self.arena, Expr::PI(MY_PI))},
+                        _=>panic!()
+                    }
+                }
+
+                _=>{println!("{:?}",self.current()); panic!()},
+            }
+           },
 
             Token::String(str) => expr_add(self.arena, Expr::Str(str)),
 
@@ -262,6 +284,17 @@ impl<'src, 'arena> Parser<'src, 'arena> {
             Expr::PI(_) => Float,
             Expr::Binary(_, _, _, t) => t,
 
+            Expr::Func(f)=>{
+                let f_find = self.funcs.iter().find(|fu| fu.name == f.name).unwrap().clone();
+               match f_find.ty.clone().unwrap().clone() {
+                   FunType::Int=>Type::Int,
+               FunType::Bool=>Type::Bool,
+                   FunType::Float=>Float,
+                 FunType::Str=>Type::Str,
+                   FunType::Char=>Type::Char,
+                   _ =>{println!("{:?}", f_find.ty.unwrap());panic!("function didnt have return ")}
+               }
+            }
             Expr::Float(_) => Float,
             Expr::Id(name) => {
                 let var = self.current_local.lookup_by_name(name);
