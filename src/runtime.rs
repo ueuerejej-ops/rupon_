@@ -1,6 +1,8 @@
 use std::ffi::CStr;
 use std::io::{self, Write};
-
+use crate::math::cos_math;
+use crate::math::sin_math;
+use std::ptr;
 pub struct Runtime {
     pub stdout: io::Stdout,
 }
@@ -11,6 +13,22 @@ impl Runtime {
             stdout: io::stdout(),
         }
     }
+    pub fn cos_f(&self,ptr1: f64 )->f64{
+        unsafe {
+
+
+            cos_math(ptr1.clone())
+        }
+    }
+    pub fn sin_f(&self,ptr1: f64 )->f64{
+        unsafe {
+
+
+            sin_math(ptr1.clone())
+        }
+    }
+
+    
 
     pub fn compare_str(&mut self, ptr1: *const u8, ptr2: *const u8) -> bool {
         unsafe {
@@ -47,5 +65,21 @@ pub extern "C" fn runtime_compare_str(
     unsafe {
         let runtime = &mut *runtime;
         runtime.compare_str(ptr1, ptr2)
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn runtime_cos(runtime: *mut Runtime, ptr1:  f64) -> f64 {
+
+    unsafe {
+        let runtime = &mut *runtime;
+        runtime.cos_f(ptr1)
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn runtime_sin(runtime: *mut Runtime, ptr1:  f64) -> f64 {
+
+    unsafe {
+        let runtime = &mut *runtime;
+        runtime.sin_f(ptr1)
     }
 }
