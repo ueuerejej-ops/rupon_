@@ -1,7 +1,6 @@
 #[derive(Debug, PartialEq, Clone, Copy)]
 
 pub enum Token<'src> {
-    Sin,
     Func,
     Return,
     Rparen,
@@ -248,7 +247,6 @@ pub fn tokenize<'src>(code: &'src str) -> Vec<Token<'src>> {
                 "true" => tokens.push(Token::True),
                 "char" => tokens.push(Token::Char),
                 "const" => tokens.push(Token::Const),
-                "sin" => tokens.push(Token::Sin),
                 _ => tokens.push(Token::Identifier(ident_str)),
             }
             continue;
