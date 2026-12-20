@@ -30,7 +30,7 @@ pub struct Compiler<'ctx, 'src> {
 use crate::parser::Condition;
 use crate::parser::Expr;
 use crate::parser::Stmt;
-use crate::runtime::{Runtime, runtime_compare_str, runtime_print};
+use crate::runtime::{runtime_compare_str, runtime_cos, runtime_print, Runtime};
 use core::panic;
 use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
@@ -320,7 +320,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             }
             Expr::PI(f) => {
                 let f_value = self.context.f64_type().const_float(f.clone());
-                println!("{:?}", f_value);
                 Some(f_value.as_basic_value_enum())
             }
             Expr::Num(n) => {
@@ -463,6 +462,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             Expr::Num(n) => self.context.i64_type().const_int(n as u64, false).into(),
             Expr::Float(n) => self.context.f64_type().const_float(n).into(),
 
+            Expr::PI(P)=>self.context.f64_type().const_float(P).into(),
             Expr::Id(id) => {
                 let id = self.string_interner.lookup(id);
                 let name = self.string_interner.string[id];
@@ -493,21 +493,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
 
                 match op {
                     BinaryOp::Add => match (left_intv, right_intv) {
-                        (BasicValueEnum::FloatValue(v), BasicValueEnum::IntValue(v2)) => self
-                            .builder
-                            .build_float_add(
-                                v,
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v2,
-                                        self.context.f64_type(),
-                                        "int_to_float",
-                                    )
-                                    .unwrap(),
-                                "add",
-                            )
-                            .unwrap()
-                            .into(),
 
                         (BasicValueEnum::FloatValue(v), BasicValueEnum::FloatValue(v2)) => {
                             self.builder.build_float_add(v, v2, "add").unwrap().into()
@@ -516,95 +501,23 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                         (BasicValueEnum::IntValue(v), BasicValueEnum::IntValue(v2)) => {
                             self.builder.build_int_add(v, v2, "add").unwrap().into()
                         }
-                        (BasicValueEnum::IntValue(v), BasicValueEnum::FloatValue(v2)) => self
-                            .builder
-                            .build_float_add(
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v,
-                                        self.context.f64_type(),
-                                        "int to float",
-                                    )
-                                    .unwrap(),
-                                v2,
-                                "add",
-                            )
-                            .unwrap()
-                            .into(),
+
                         _ => panic!(),
                     },
                     BinaryOp::Sub => match (left_intv, right_intv) {
-                        (BasicValueEnum::FloatValue(v), BasicValueEnum::IntValue(v2)) => self
-                            .builder
-                            .build_float_sub(
-                                v,
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v2,
-                                        self.context.f64_type(),
-                                        "int_to_float",
-                                    )
-                                    .unwrap(),
-                                "sub",
-                            )
-                            .unwrap()
-                            .into(),
+
 
                         (BasicValueEnum::FloatValue(v), BasicValueEnum::FloatValue(v2)) => {
                             self.builder.build_float_sub(v, v2, "sub").unwrap().into()
                         }
-                        (BasicValueEnum::IntValue(v), BasicValueEnum::FloatValue(v2)) => self
-                            .builder
-                            .build_float_sub(
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v,
-                                        self.context.f64_type(),
-                                        "int to float",
-                                    )
-                                    .unwrap(),
-                                v2,
-                                "sub",
-                            )
-                            .unwrap()
-                            .into(),
+
                         (BasicValueEnum::IntValue(v), BasicValueEnum::IntValue(v2)) => {
                             self.builder.build_int_sub(v, v2, "sub").unwrap().into()
                         }
                         _ => panic!(),
                     },
                     BinaryOp::Mul => match (left_intv, right_intv) {
-                        (BasicValueEnum::FloatValue(v), BasicValueEnum::IntValue(v2)) => self
-                            .builder
-                            .build_float_mul(
-                                v,
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v2,
-                                        self.context.f64_type(),
-                                        "int_to_float",
-                                    )
-                                    .unwrap(),
-                                "mul",
-                            )
-                            .unwrap()
-                            .into(),
 
-                        (BasicValueEnum::IntValue(v), BasicValueEnum::FloatValue(v2)) => self
-                            .builder
-                            .build_float_mul(
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v,
-                                        self.context.f64_type(),
-                                        "int to float",
-                                    )
-                                    .unwrap(),
-                                v2,
-                                "mul",
-                            )
-                            .unwrap()
-                            .into(),
                         (BasicValueEnum::FloatValue(v), BasicValueEnum::FloatValue(v2)) => {
                             self.builder.build_float_mul(v, v2, "mul").unwrap().into()
                         }
@@ -615,36 +528,8 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                         _ => panic!(),
                     },
                     BinaryOp::Div => match (left_intv, right_intv) {
-                        (BasicValueEnum::FloatValue(v), BasicValueEnum::IntValue(v2)) => self
-                            .builder
-                            .build_float_div(
-                                v,
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v2,
-                                        self.context.f64_type(),
-                                        "int_to_float",
-                                    )
-                                    .unwrap(),
-                                "div",
-                            )
-                            .unwrap()
-                            .into(),
-                        (BasicValueEnum::IntValue(v), BasicValueEnum::FloatValue(v2)) => self
-                            .builder
-                            .build_float_div(
-                                self.builder
-                                    .build_signed_int_to_float(
-                                        v,
-                                        self.context.f64_type(),
-                                        "int to float",
-                                    )
-                                    .unwrap(),
-                                v2,
-                                "div",
-                            )
-                            .unwrap()
-                            .into(),
+
+
                         (BasicValueEnum::FloatValue(v), BasicValueEnum::FloatValue(v2)) => {
                             self.builder.build_float_div(v, v2, "div").unwrap().into()
                         }
@@ -762,36 +647,8 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                             "eq",
                         )
                         .unwrap()
-                } else if left_value.is_float_value() && right_value.is_int_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OEQ,
-                            left_value.into_float_value(),
-                            self.builder
-                                .build_signed_int_to_float(
-                                    right_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            "eq",
-                        )
-                        .unwrap()
-                } else if left_value.is_int_value() && right_value.is_float_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OEQ,
-                            self.builder
-                                .build_signed_int_to_float(
-                                    left_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            right_value.into_float_value(),
-                            "eq",
-                        )
-                        .unwrap()
+
+
                 } else if left_value.is_pointer_value() && right_value.is_pointer_value() {
                     let func = self.module.get_function("str_cmp").unwrap();
                     let runtime = self.get_runtime();
@@ -832,36 +689,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                             "ne",
                         )
                         .unwrap()
-                } else if left_value.is_float_value() && right_value.is_int_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::ONE,
-                            left_value.into_float_value(),
-                            self.builder
-                                .build_signed_int_to_float(
-                                    right_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            "ne",
-                        )
-                        .unwrap()
-                } else if left_value.is_int_value() && right_value.is_float_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::ONE,
-                            self.builder
-                                .build_signed_int_to_float(
-                                    left_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            right_value.into_float_value(),
-                            "ne",
-                        )
-                        .unwrap()
+
                 } else {
                     panic!()
                 }
@@ -870,7 +698,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                 if left_value.is_float_value() && right_value.is_float_value() {
                     self.builder
                         .build_float_compare(
-                            FloatPredicate::OGT,
+                            FloatPredicate::OLT,
                             left_value.into_float_value(),
                             right_value.into_float_value(),
                             "less",
@@ -885,37 +713,8 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                             "less",
                         )
                         .unwrap()
-                } else if left_value.is_float_value() && right_value.is_int_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OLT,
-                            left_value.into_float_value(),
-                            self.builder
-                                .build_signed_int_to_float(
-                                    right_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            "less",
-                        )
-                        .unwrap()
-                } else if left_value.is_int_value() && right_value.is_float_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OLT,
-                            self.builder
-                                .build_signed_int_to_float(
-                                    left_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            right_value.into_float_value(),
-                            "less",
-                        )
-                        .unwrap()
-                } else {
+                }
+        else {
                     panic!()
                 }
             }
@@ -938,37 +737,7 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
                             "great",
                         )
                         .unwrap()
-                } else if left_value.is_float_value() && right_value.is_int_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OGT,
-                            left_value.into_float_value(),
-                            self.builder
-                                .build_signed_int_to_float(
-                                    right_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            "great",
-                        )
-                        .unwrap()
-                } else if left_value.is_int_value() && right_value.is_float_value() {
-                    self.builder
-                        .build_float_compare(
-                            FloatPredicate::OGT,
-                            self.builder
-                                .build_signed_int_to_float(
-                                    left_value.into_int_value(),
-                                    self.context.f64_type(),
-                                    "int_to_float",
-                                )
-                                .unwrap(),
-                            right_value.into_float_value(),
-                            "great",
-                        )
-                        .unwrap()
-                } else {
+                }  else {
                     panic!()
                 }
             }
@@ -1199,8 +968,6 @@ impl<'ctx, 'src> Compiler<'ctx, 'src> {
             Stmt::ReturnStmt(value) => {
                 self.do_return(value);
             }
-            //later
-            Stmt::Sin(_) => {}
 
             Stmt::Const(var) => self.do_const(var),
 
@@ -1215,9 +982,11 @@ pub fn run_jit<'ctx>(module: &Module<'ctx>, runtime: &mut Runtime) {
 
     let print = module.get_function("print").unwrap();
 
+    let cos = module.get_function("cos").unwrap();
     let str_comp = module.get_function("str_cmp").unwrap();
     execution_engine.add_global_mapping(&print, runtime_print as usize);
     execution_engine.add_global_mapping(&str_comp, runtime_compare_str as usize);
+   execution_engine.add_global_mapping(&cos,runtime_cos as usize);
     type MainFunc = unsafe extern "C" fn(*mut Runtime);
 
     let addr = execution_engine.get_function_address("main").unwrap();
