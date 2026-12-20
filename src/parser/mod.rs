@@ -136,7 +136,6 @@ pub enum Stmt<'a> {
     Main(Func<'a>),
     Const(Var<'a>),
     If(IfBlock<'a>),
-    Sin(Funcall<'a>),
     Continue,
     Break,
 }
