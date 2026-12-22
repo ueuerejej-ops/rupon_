@@ -159,7 +159,7 @@ impl<'src> Vars<'src> {
         if !self.vars.iter().any(|v| v.clone().name == var.name) {
             self.vars.push(var);
         } else {
-            panic!("error: variable `i` is already declared")
+            panic!("error: variable  is already declared")
         }
     }
     fn lookup_by_name(&mut self, name: &'src str) -> Option<Var<'src>> {
@@ -244,6 +244,32 @@ pub fn ready_code<'src, 'a, 'arena>(
         global: parser.global.clone(),
         returnv: None,
         locals: Vars { vars: vec![] },
+    });
+    parser.funcs.push(Func{
+        args: vec![Param{
+            name: "x",
+            ty: Type::Float
+
+        }],
+        code: vec![],
+        name:"sin",
+        global: parser.global.clone(),
+        ty:Some(FunType::Float),
+        returnv:None,
+        locals: Vars{ vars:vec![]}
+    });
+    parser.funcs.push(Func{
+        args: vec![Param{
+            name: "x",
+            ty: Type::Float
+
+        }],
+        code: vec![],
+        name:"cos",
+        global: parser.global.clone(),
+        ty:Some(FunType::Float),
+        returnv:None,
+        locals: Vars{ vars:vec![]}
     });
     parser.funcs.push(Func {
         args: vec![
